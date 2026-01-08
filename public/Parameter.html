@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>PathParam 계산기</title>
+  <style>
+    body { font-family: system-ui, Arial; padding: 24px; background:#f6f7fb; }
+    .box { max-width: 520px; background:#fff; border: 1px solid #ddd; padding: 16px; border-radius: 12px; }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; align-items:center; flex-wrap: wrap; }
+    input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 10px; font-size:16px; min-width: 140px; }
+    button { padding: 10px 12px; border: 1px solid #ccc; border-radius: 10px; cursor: pointer; font-size:18px; width: 56px; height: 50px; }
+    #result { margin-top: 10px; font-size: 18px; font-weight: 900; }
+    .kv { margin-top: 6px; font-size: 16px; }
+    #status { color:#666; }
+    ul { margin: 8px 0 0; padding-left: 18px; }
+    li { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>사칙연산 계산기 (Path Parameter)</h2>
+
+    <div class="row">
+      <input id="a" type="text" value="10" placeholder="항1 (a)" />
+      <input id="b" type="text" value="3" placeholder="항2 (b)" />
+    </div>
+
+    <div class="row">
+      <button onclick="calc('plus')">+</button>
+      <button onclick="calc('min')">-</button>
+      <button onclick="calc('mult')">*</button>
+      <button onclick="calc('div')">/</button>
+    </div>
+
+    <div class="kv">결과: <span id="result">-</span></div>
+    <div class="kv">상태: <span id="status">-</span></div>
+
+    <div class="kv" style="margin-top:12px;">기록:</div>
+    <ul id="history"></ul>
+  </div>
+
+  <script>
+    var inputA = document.getElementById("a");
+    var inputB = document.getElementById("b");
+
+    var resultSpan = document.getElementById("result");
+    var statusSpan = document.getElementById("status");
+    var historyUl = document.getElementById("history");
+
+    // ✅ 콘솔에 누적 저장할 기록 배열
+    var historyLogs = [];
+
+    async function calc(oper) {
+      var a = inputA.value;
+      var b = inputB.value;
+
+      // ✅ 도전2: 숫자 검증
+      var na = Number(a);
+      var nb = Number(b);
+
+      if (Number.isNaN(na) || Number.isNaN(nb)) {
+        statusSpan.textContent = "입력 오류: 항1, 항2는 숫자만 가능합니다.";
+        resultSpan.textContent = "-";
+
+        // ✅ 콘솔에도 실패 기록 남기기(선택)
+        var failLog = {
+          ok: false,
+          reason: "입력 오류(숫자 아님)",
+          oper: oper,
+          a: a,
+          b: b,
+          time: new Date().toLocaleTimeString()
+        };
+        historyLogs.push(failLog);
+        console.log("❌ 실패:", failLog);
+        console.log("📌 전체 기록(historyLogs):", historyLogs);
+
+        return;
+      }
+
+      // ✅ 도전1: 우아한 URL로 요청
+      var url = `${location.origin}/${oper}/${na}/${nb}`;
+      statusSpan.textContent = "요청 중...";
+
+      try {
+        var resp = await fetch(url, { method: "GET" });
+
+        // ✅ 도전5: 서버 오류(detail) 예쁘게 출력
+        if (!resp.ok) {
+          let errMsg = `오류(${resp.status})`;
+          try {
+            const errJson = await resp.json();
+            if (errJson && errJson.detail) errMsg = errJson.detail;
+          } catch (e) {
+            const text = await resp.text();
+            if (text) errMsg = text;
+          }
+
+          statusSpan.textContent = "실패";
+          resultSpan.textContent = errMsg;
+
+          // ✅ 콘솔에 실패 기록 저장
+          var failLog2 = {
+            ok: false,
+            reason: errMsg,
+            status: resp.status,
+            oper: oper,
+            a: na,
+            b: nb,
+            url: url,
+            time: new Date().toLocaleTimeString()
+          };
+          historyLogs.push(failLog2);
+          console.log("❌ 서버 실패:", failLog2);
+          console.log("📌 전체 기록(historyLogs):", historyLogs);
+
+          return;
+        }
+
+        // ✅ 성공 응답
+        var data = await resp.json();
+        statusSpan.textContent = "성공";
+        resultSpan.textContent = data;
+
+        // ✅ 도전6: 화면 히스토리(최근이 위)
+        var symbolMap = { plus: "+", min: "-", mult: "*", div: "/" };
+        var sym = symbolMap[oper] || oper;
+
+        var li = document.createElement("li");
+        li.textContent = `${na} ${sym} ${nb} = ${data}`;
+        historyUl.prepend(li);
+
+        // ✅ 콘솔에 성공 기록 저장
+        var okLog = {
+          ok: true,
+          oper: oper,
+          a: na,
+          b: nb,
+          result: data,
+          url: url,
+          time: new Date().toLocaleTimeString()
+        };
+        historyLogs.push(okLog);
+        console.log("✅ 방금 계산:", okLog);
+        console.log("📌 전체 기록(historyLogs):", historyLogs);
+
+      } catch (e) {
+        statusSpan.textContent = "네트워크 오류";
+        resultSpan.textContent = String(e);
+
+        // ✅ 콘솔에 네트워크 오류 기록 저장
+        var netFailLog = {
+          ok: false,
+          reason: "네트워크 오류",
+          oper: oper,
+          a: na,
+          b: nb,
+          url: url,
+          error: String(e),
+          time: new Date().toLocaleTimeString()
+        };
+        historyLogs.push(netFailLog);
+        console.log("❌ 네트워크 실패:", netFailLog);
+        console.log("📌 전체 기록(historyLogs):", historyLogs);
+      }
+    }
+  </script>
+</body>
+</html>

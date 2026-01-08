@@ -1,0 +1,20 @@
+<script>
+  console.log("Hello javascript world");
+
+  const BASE_URL = "http://127.0.0.1:8000";
+
+  var xhr = new XMLHttpRequest();
+
+  xhr.onload = function () {
+    console.log(xhr.responseText);
+  };
+
+  xhr.open("POST", BASE_URL + "/", true);
+  xhr.setRequestHeader("Content-type", "application/json");
+
+  const dataObj = {
+    text: "Hello FastAPI Server"
+  };
+
+  xhr.send(JSON.stringify(dataObj));
+</script>

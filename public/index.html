@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>Ajax 연습</title>
+</head>
+<body>
+  <h1>Ajax 테스트</h1>
+  <button id="btn">데이터 요청</button>
+  <pre id="result"></pre>
+
+  <script>
+    document.getElementById("btn").addEventListener("click", () => {
+      fetch("/api/data")
+        .then(res => res.json())
+        .then(data => {
+          document.getElementById("result").textContent =
+            JSON.stringify(data, null, 2);
+        });
+    });
+  </script>
+</body>
+</html>
